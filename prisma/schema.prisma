@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  displayName  String
+  bio          String   @default("")
+  avatarColor  String   @default("#0f766e")
+  avatarEmoji  String   @default("⚡")
+  avatarUrl    String?
+  kaid         String?  @unique
+  kaUsername   String?
+  kaPoints     Int      @default(0)
+  isImported   Boolean  @default(false)
+  isClaimed    Boolean  @default(true)
+  passwordHash String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  programs          Program[]
+  votes             Vote[]
+  comments          Comment[]
+  discussionPosts   DiscussionPost[]
+  discussionReplies DiscussionReply[]
+  following         Follow[]          @relation("UserFollowing")
+  followers         Follow[]          @relation("UserFollowers")
+}
+
+model Program {
+  id               String   @id @default(cuid())
+  kaId             String?  @unique
+  title            String
+  description      String   @default("")
+  /// Extensible runtime environment ID: "pjs" | "webpage" | "sql" | future runtimes ("p5js", "python", "glsl", etc.)
+  environment      String   @default("pjs")
+  code             String
+  width            Int      @default(400)
+  height           Int      @default(400)
+  thumbnailData    String?
+  tags             String   @default("")
+  isOfficial       Boolean  @default(false)
+  voteCount        Int      @default(0)
+  importedVotes    Int      @default(0)
+  spinoffCount     Int      @default(0)
+  importedSpinoffs Int      @default(0)
+  hotScore         Float    @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  originId String?
+  origin   Program?  @relation("ProgramSpinoffs", fields: [originId], references: [id], onDelete: SetNull)
+  spinoffs Program[] @relation("ProgramSpinoffs")
+
+  votes           Vote[]
+  comments        Comment[]
+  discussionPosts DiscussionPost[]
+
+  @@index([environment])
+  @@index([hotScore(sort: Desc)])
+  @@index([voteCount(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId])
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  userId    String
+  programId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, programId])
+}
+
+model Comment {
+  id            String   @id @default(cuid())
+  kaFeedbackKey String?  @unique
+  /// "TIP_THANKS" | "QUESTION" | "HELP_REQUEST" | "REPLY"
+  kind          String   @default("TIP_THANKS")
+  body          String
+  upvotes       Int      @default(0)
+  isResolved    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  programId String
+  program   Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  parentId String?
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[] @relation("CommentReplies")
+
+  @@index([programId, kind])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+}
+
+model DiscussionPost {
+  id        String   @id @default(cuid())
+  /// "SHOWCASE" | "HELP" | "COLLAB" | "TUTORIAL" | "GENERAL"
+  category  String   @default("GENERAL")
+  title     String
+  body      String
+  upvotes   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  programId String?
+  program   Program? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  replies DiscussionReply[]
+
+  @@index([category, createdAt(sort: Desc)])
+}
+
+model DiscussionReply {
+  id        String   @id @default(cuid())
+  body      String
+  upvotes   Int      @default(0)
+  createdAt DateTime @default(now())
+
+  postId String
+  post   DiscussionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model ImportRun {
+  id               String    @id @default(cuid())
+  mode             String
+  source           String
+  usersImported    Int       @default(0)
+  programsImported Int       @default(0)
+  commentsImported Int       @default(0)
+  status           String    @default("RUNNING")
+  notes            String    @default("")
+  startedAt        DateTime  @default(now())
+  finishedAt       DateTime?
+}
