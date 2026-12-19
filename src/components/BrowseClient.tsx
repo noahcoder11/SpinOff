@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Flame, Trophy, Clock, Search, Loader2 } from "lucide-react";
+import { Flame, Trophy, Clock, Search, Loader2, X } from "lucide-react";
 import { ACTIVE_RUNTIMES } from "@/lib/runtimes/registry";
 import { ProgramCard, type ProgramCardItem } from "./ProgramCard";
 
@@ -19,6 +19,7 @@ export function BrowseClient({
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [fetchError, setFetchError] = useState("");
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -26,8 +27,10 @@ export function BrowseClient({
       isFirstRender.current = false;
       return;
     }
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
+      setFetchError("");
       try {
         const params = new URLSearchParams({
           sort,
@@ -36,17 +39,27 @@ export function BrowseClient({
           limit: "36",
           offset: "0",
         });
-        const res = await fetch(`/api/programs?${params.toString()}`);
+        const res = await fetch(`/api/programs?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`Search failed (${res.status})`);
         const data = await res.json();
         if (Array.isArray(data.programs)) {
           setPrograms(data.programs);
           setTotal(data.total ?? data.programs.length);
         }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setFetchError("Search temporarily failed — please try again.");
+        }
       } finally {
         setLoading(false);
       }
     }, 220);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [sort, env, query]);
 
   async function handleLoadMore() {
@@ -130,16 +143,32 @@ export function BrowseClient({
         </div>
 
         {/* Search Input */}
-        <div className="relative w-full md:w-72">
+        <div className="relative w-full md:w-80">
           <Search className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search programs, tags..."
-            className="w-full rounded-xl bg-slate-900 border border-slate-800 pl-9 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+            placeholder="Search titles, creators, tags, or KA ID..."
+            className="w-full rounded-xl bg-slate-900 border border-slate-800 pl-9 pr-8 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
+
+      {fetchError && (
+        <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs px-4 py-2.5">
+          {fetchError}
+        </div>
+      )}
 
       {/* Results Info */}
       <div className="flex items-center justify-between text-xs text-slate-400 px-1">

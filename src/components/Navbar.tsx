@@ -8,6 +8,7 @@ import {
   Compass,
   MessageSquare,
   GraduationCap,
+  Archive,
   Plus,
   LogOut,
   User as UserIcon,
@@ -40,6 +41,7 @@ export function Navbar({ initialUser }: { initialUser: NavUser | null }) {
     { href: "/", label: "Hotlist", icon: Compass },
     { href: "/community", label: "Community", icon: MessageSquare },
     { href: "/learn", label: "Learn", icon: GraduationCap },
+    { href: "/import", label: "Import", icon: Archive },
   ];
 
   async function handleAuthSubmit(e: React.FormEvent) {

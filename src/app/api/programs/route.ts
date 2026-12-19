@@ -31,6 +31,10 @@ export async function GET(req: Request) {
       { title: { contains: q, mode: "insensitive" } },
       { description: { contains: q, mode: "insensitive" } },
       { tags: { contains: q, mode: "insensitive" } },
+      { kaId: { contains: q } },
+      { author: { displayName: { contains: q, mode: "insensitive" } } },
+      { author: { username: { contains: q, mode: "insensitive" } } },
+      { author: { kaUsername: { contains: q, mode: "insensitive" } } },
     ];
   }
 

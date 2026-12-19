@@ -22,3 +22,7 @@ npm-debug.log*
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# Local KA crawler dumps
+ka-archive*.jsonl
+ka-crawl-state.json

@@ -303,6 +303,92 @@ async function upsertKaUser(params: {
   return { user, created: true };
 }
 
+export async function importSingleKaProgramById(rawInput: string) {
+  // Accept full KA URL or numeric scratchpad ID
+  const match = rawInput.trim().match(/(\d{10,20})/);
+  if (!match) {
+    throw new Error(`Could not find a valid KA program ID in "${rawInput}"`);
+  }
+  const programId = match[1];
+  const detail = await fetchKaProgramDetail(programId);
+  if (!detail || !detail.revision?.code) {
+    throw new Error(`Program #${programId} was not found or has no code on KA.`);
+  }
+
+  const kaid =
+    detail.kaid ||
+    detail.creatorProfile?.kaid ||
+    detail.creatorProfile?.id ||
+    `kaid_prog_${programId}`;
+  const nickname = detail.creatorProfile?.nickname || "KA Creator";
+
+  const { user } = await upsertKaUser({
+    kaid,
+    nickname,
+    profileRoot: detail.creatorProfile?.profileRoot,
+  });
+
+  const env = mapEnvironment(
+    detail.userAuthoredContentType,
+    detail.revision?.editorType
+  );
+  const votes = detail.sumVotesIncremented ?? 0;
+  const spinoffs = detail.spinoffCount ?? 0;
+  const createdAt = detail.created ? new Date(detail.created) : new Date();
+  const title = (
+    detail.translatedTitle ||
+    detail.title ||
+    "Untitled KA Program"
+  ).slice(0, 120);
+
+  const imageUrl = detail.imagePath || null;
+  const thumbnailData = imageUrl
+    ? imageUrl.startsWith("http")
+      ? imageUrl
+      : `https://www.khanacademy.org${imageUrl}`
+    : null;
+
+  const program = await prisma.program.upsert({
+    where: { kaId: programId },
+    update: {
+      title,
+      description: (detail.description || "").slice(0, 500),
+      code: detail.revision.code,
+      thumbnailData,
+      importedVotes: votes,
+      voteCount: votes,
+      importedSpinoffs: spinoffs,
+      spinoffCount: spinoffs,
+      hotScore: computeHotScore(votes, spinoffs, createdAt),
+    },
+    create: {
+      kaId: programId,
+      title,
+      description:
+        (detail.description || "").slice(0, 500) ||
+        `Imported directly from Khan Academy (#${programId}).`,
+      environment: env,
+      code: detail.revision.code,
+      width: detail.width || (env === "pjs" ? 400 : 600),
+      height: detail.height || (env === "pjs" ? 400 : 450),
+      thumbnailData,
+      tags: `ka-import,${env}`,
+      authorId: user.id,
+      importedVotes: votes,
+      voteCount: votes,
+      importedSpinoffs: spinoffs,
+      spinoffCount: spinoffs,
+      hotScore: computeHotScore(votes, spinoffs, createdAt),
+      createdAt,
+    },
+    include: {
+      author: { select: { username: true, displayName: true } },
+    },
+  });
+
+  return program;
+}
+
 export async function importKaHotlistBatch(options: {
   sort: "HOT" | "TOP" | "RECENT";
   cursor?: string | null;
