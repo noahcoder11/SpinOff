@@ -47,7 +47,18 @@ export async function GET(req: Request) {
       orderBy,
       skip: offset,
       take: limit,
-      include: {
+      select: {
+        id: true,
+        kaId: true,
+        title: true,
+        description: true,
+        environment: true,
+        thumbnailData: true,
+        voteCount: true,
+        spinoffCount: true,
+        tags: true,
+        isOfficial: true,
+        createdAt: true,
         author: {
           select: {
             id: true,

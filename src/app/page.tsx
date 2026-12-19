@@ -10,7 +10,18 @@ export default async function HomePage() {
     prisma.program.findMany({
       orderBy: [{ hotScore: "desc" }, { voteCount: "desc" }],
       take: 36,
-      include: {
+      select: {
+        id: true,
+        kaId: true,
+        title: true,
+        description: true,
+        environment: true,
+        thumbnailData: true,
+        voteCount: true,
+        spinoffCount: true,
+        tags: true,
+        isOfficial: true,
+        createdAt: true,
         author: {
           select: {
             username: true,
