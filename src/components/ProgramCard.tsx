@@ -8,6 +8,7 @@ export interface ProgramCardItem {
   title: string;
   description: string;
   environment: string;
+  thumbnailData?: string | null;
   voteCount: number;
   spinoffCount: number;
   tags: string;
@@ -37,11 +38,22 @@ export function ProgramCard({ program }: { program: ProgramCardItem }) {
       {/* Visual header / preview banner */}
       <Link
         href={`/p/${program.id}`}
-        className="relative h-36 px-5 py-4 flex flex-col justify-between overflow-hidden"
+        className="relative h-40 px-5 py-4 flex flex-col justify-between overflow-hidden"
         style={{
           background: `radial-gradient(circle at 85% 20%, ${rt.accentHex}33, transparent 55%), linear-gradient(135deg, #0b1120 0%, #151f36 100%)`,
         }}
       >
+        {program.thumbnailData && (
+          <>
+            <img
+              src={program.thumbnailData}
+              alt={program.title}
+              loading="lazy"
+              className="absolute inset-0 w-full h-full object-cover opacity-55 group-hover:opacity-75 group-hover:scale-105 transition-all duration-300"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#090d16] via-[#090d16]/55 to-transparent" />
+          </>
+        )}
         <div className="flex items-center justify-between gap-2 z-10">
           <span
             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${rt.badgeColor}`}

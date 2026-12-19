@@ -9,7 +9,7 @@ export default async function HomePage() {
   const [programs, userCount, programCount, spinoffCount] = await Promise.all([
     prisma.program.findMany({
       orderBy: [{ hotScore: "desc" }, { voteCount: "desc" }],
-      take: 48,
+      take: 36,
       include: {
         author: {
           select: {
@@ -112,7 +112,7 @@ export default async function HomePage() {
       </section>
 
       {/* Hotlist & Browse Grid */}
-      <BrowseClient initialPrograms={serialized} />
+      <BrowseClient initialPrograms={serialized} initialTotal={programCount} />
     </div>
   );
 }

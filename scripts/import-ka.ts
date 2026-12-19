@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { PrismaClient } from "@prisma/client";
 import { computeHotScore } from "../src/lib/auth";
+import { importKaHotlistBatch } from "../src/lib/ka-api";
 import {
   ARCHIVED_DISCUSSIONS,
   ARCHIVED_KA_PROGRAMS,
@@ -404,10 +405,28 @@ async function main() {
     } else if (opts.mode === "live" || opts.mode === "auto") {
       try {
         console.log(`🌐 Querying Khan Academy GraphQL API (${opts.sort}, ${opts.pages} pages)...`);
-        const liveRecords = await fetchLiveKaHotlist(opts);
-        summary = await importRawRecords(liveRecords);
-        notes = `Live KA GraphQL import succeeded (${liveRecords.length} programs)`;
-        console.log(`✅ Live KA import fetched ${liveRecords.length} programs.`);
+        let cursor: string | null = null;
+        let totalUsers = 0;
+        let totalPrograms = 0;
+        for (let page = 0; page < opts.pages; page++) {
+          const batch = await importKaHotlistBatch({
+            sort: opts.sort,
+            cursor,
+            itemsPerPage: opts.itemsPerPage,
+            concurrency: 6,
+          });
+          totalUsers += batch.usersCreated;
+          totalPrograms += batch.programsUpserted;
+          console.log(
+            `   Page ${page + 1}: +${batch.programsUpserted} programs, +${batch.usersCreated} users (skipped ${batch.skipped})`
+          );
+          if (batch.complete || !batch.nextCursor) break;
+          cursor = batch.nextCursor;
+          await new Promise((r) => setTimeout(r, opts.delayMs));
+        }
+        summary = { usersImported: totalUsers, programsImported: totalPrograms, commentsImported: 0 };
+        notes = `Live KA GraphQL import succeeded (${totalPrograms} programs, ${totalUsers} users)`;
+        console.log(`✅ Live KA import fetched ${totalPrograms} programs and ${totalUsers} users.`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         console.warn(`⚠️  Live KA GraphQL unavailable: ${msg}`);

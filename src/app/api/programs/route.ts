@@ -20,15 +20,17 @@ export async function GET(req: Request) {
   const env = searchParams.get("env") || "all";
   const q = (searchParams.get("q") || "").trim();
   const official = searchParams.get("official") === "true";
+  const limit = Math.min(60, Math.max(1, Number(searchParams.get("limit")) || 36));
+  const offset = Math.max(0, Number(searchParams.get("offset")) || 0);
 
   const where: Record<string, unknown> = {};
   if (env !== "all") where.environment = env;
   if (official) where.isOfficial = true;
   if (q) {
     where.OR = [
-      { title: { contains: q } },
-      { description: { contains: q } },
-      { tags: { contains: q } },
+      { title: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
+      { tags: { contains: q, mode: "insensitive" } },
     ];
   }
 
@@ -39,29 +41,33 @@ export async function GET(req: Request) {
       ? [{ createdAt: "desc" as const }]
       : [{ hotScore: "desc" as const }, { voteCount: "desc" as const }];
 
-  const programs = await prisma.program.findMany({
-    where,
-    orderBy,
-    take: 48,
-    include: {
-      author: {
-        select: {
-          id: true,
-          username: true,
-          displayName: true,
-          avatarColor: true,
-          avatarEmoji: true,
-          isImported: true,
+  const [programs, total] = await Promise.all([
+    prisma.program.findMany({
+      where,
+      orderBy,
+      skip: offset,
+      take: limit,
+      include: {
+        author: {
+          select: {
+            id: true,
+            username: true,
+            displayName: true,
+            avatarColor: true,
+            avatarEmoji: true,
+            isImported: true,
+          },
         },
+        origin: {
+          select: { id: true, title: true },
+        },
+        _count: { select: { comments: true, spinoffs: true } },
       },
-      origin: {
-        select: { id: true, title: true },
-      },
-      _count: { select: { comments: true, spinoffs: true } },
-    },
-  });
+    }),
+    prisma.program.count({ where }),
+  ]);
 
-  return NextResponse.json({ programs });
+  return NextResponse.json({ programs, total, hasMore: offset + programs.length < total });
 }
 
 export async function POST(req: Request) {
